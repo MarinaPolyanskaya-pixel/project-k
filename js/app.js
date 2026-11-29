@@ -66,6 +66,7 @@ function alertBox(S) {
   const TRI = c => `<svg viewBox="0 0 40 36" width="40" height="36" aria-hidden="true"><path d="M20 2 L38 34 L2 34 Z" fill="none" stroke="${c}" stroke-width="2.5"/><line x1="20" y1="13" x2="20" y2="24" stroke="${c}" stroke-width="3"/><circle cx="20" cy="29" r="1.8" fill="${c}"/></svg>`;
   if (S.standby) return `<div class="alert info">${TRI('#39D0E6')}<div><div class="t">SYSTEM STANDBY</div><div class="b">ACTIVATION 31.12.2026</div></div></div>`;
   if (S.day === 1) return `<div class="alert">${TRI('#E0243F')}<div><div class="t">CRITICAL ALERT</div><div class="b">NEW LEGO TECHNIC SET DETECTED<br>SECTOR: LIVING ROOM<br>RESISTANCE: FUTILE</div></div></div>`;
+  if (S.day === 2) return `<div class="alert">${TRI('#E0243F')}<div><div class="t">ANOMALY DETECTED</div><div class="b">SECTOR: ENERGY CORE<br>STATUS: MONITORING</div></div></div>`;
   const [, code, op, task] = PK.ROADMAP[S.day - 1];
   const hot = code !== '—';
   return `<div class="alert${hot ? '' : ' info'}">${TRI(hot ? '#E0243F' : '#39D0E6')}<div><div class="t">${hot ? esc(code) + ' · ' : ''}${esc(op)}</div><div class="b">${esc(task)}</div></div></div>`;
@@ -105,6 +106,7 @@ function main(S) {
  </section>
  <section class="panel p-right" aria-label="Оповещения">
   ${S.standby ? '' : '<div id="txv" class="tx-slot" hidden></div>'}
+  ${S.day === 2 ? '<div id="txa" class="tx-slot" hidden></div>' : ''}
   <div class="h big">ALERTS</div>
   ${alertBox(S)}
   <div class="blk"><div class="h">SUBJECT TELEMETRY</div>
@@ -336,10 +338,52 @@ function log(S) {
   if (S.standby) return shell('LOG', 'LOG', STANDBY());
   const rows = PK.ROADMAP.map(([d, c, o, t], i) => {
     const st = i + 1 < S.day ? 'DONE' : i + 1 === S.day ? 'TODAY' : '—';
-    return `<tr class="${i + 1 === S.day ? 'today' : ''}"><td class="d">${d}</td><td class="c${c.startsWith('M') || c.startsWith('P') ? ' m' : ''}">${c}</td><td class="o">${o}</td><td class="t">${esc(t)}</td><td class="c" style="color:${st === 'DONE' ? '#8FE6F2' : st === 'TODAY' ? '#F2A93B' : '#8FA3B5'}">${st}</td></tr>`;
+    const note = i === 1 && S.day >= 2 ? '<br><span class="lognote">CORE: ANOMALY DETECTED · SECTOR: ENERGY CORE</span>' : '';
+    return `<tr class="${i + 1 === S.day ? 'today' : ''}"><td class="d">${d}</td><td class="c${c.startsWith('M') || c.startsWith('P') ? ' m' : ''}">${c}</td><td class="o">${o}</td><td class="t">${esc(t)}${note}</td><td class="c" style="color:${st === 'DONE' ? '#8FE6F2' : st === 'TODAY' ? '#F2A93B' : '#8FA3B5'}">${st}</td></tr>`;
   }).join('');
   return shell('LOG', 'LOG', `<article class="doc"><div class="doc-h"><div><div class="k">PROJECT K · ROADMAP · MISSION LOG · DOC K-03</div><div class="t">ROADMAP</div><div class="s">31.12.2026 - 07.01.2027</div></div></div>
 <table class="log"><thead><tr><th>DATE</th><th>CODE</th><th>OPERATION</th><th>TASK</th><th>STATUS</th></tr></thead><tbody>${rows}</tbody></table></article>`);
+}
+
+// ---------- первый вход: INCOMING TRANSMISSION (видео активации) ----------
+let introChecked = false;
+const INTRO_KEY = 'pk_intro_seen';
+async function intro() {
+  let seen = false;
+  try { seen = !!localStorage.getItem(INTRO_KEY); } catch (e) {}
+  const url = PK.media('video/activation.mp4');
+  if (seen || !(await exists(url))) return;
+  const ov = document.createElement('div');
+  ov.className = 'intro';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-label', 'Входящее сообщение CORE');
+  ov.innerHTML = `<div class="intro-call">
+<svg class="intro-k" viewBox="-120 -120 240 240" aria-hidden="true"><circle r="108" fill="none" stroke="#39D0E6" stroke-width="3"/>
+${Array.from({ length: 10 }, (_, i) => `<rect x="-9" y="-82" width="18" height="30" rx="4" transform="rotate(${i * 36})" fill="#39D0E6"/>`).join('')}
+<circle r="38" fill="rgba(143,230,242,.18)" stroke="#8FE6F2" stroke-width="2"/><text y="20" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="58" fill="#E6EEF4">K</text></svg>
+<div class="intro-k1">INCOMING TRANSMISSION</div><div class="intro-k2">CORE · PROJECT K</div>
+<button class="intro-accept" type="button">TAP TO ACCEPT</button></div>
+<div class="intro-play" hidden><video playsinline preload="auto" src="${url}"></video>
+<button class="intro-skip" type="button">SKIP</button>
+<div class="intro-ctl"><button class="tx-btn intro-pp" type="button" aria-label="Пауза">${PAUSE}</button><div class="tx-bar"><i></i></div></div></div>`;
+  document.body.appendChild(ov);
+  document.documentElement.classList.add('intro-open');
+  const v = ov.querySelector('video'), call = ov.querySelector('.intro-call'), play = ov.querySelector('.intro-play');
+  const pp = ov.querySelector('.intro-pp'), fill = ov.querySelector('.tx-bar i');
+  const close = () => {
+    try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) {}
+    v.pause(); ov.remove(); document.documentElement.classList.remove('intro-open');
+  };
+  ov.querySelector('.intro-accept').addEventListener('click', () => {
+    call.hidden = true; play.hidden = false;
+    v.play().catch(() => { pp.innerHTML = PLAY; });
+  });
+  pp.addEventListener('click', () => { v.paused ? v.play().catch(() => {}) : v.pause(); });
+  v.addEventListener('click', () => { v.paused ? v.play().catch(() => {}) : v.pause(); });
+  ['play', 'pause'].forEach(ev => v.addEventListener(ev, () => { pp.innerHTML = v.paused ? PLAY : PAUSE; pp.setAttribute('aria-label', v.paused ? 'Воспроизвести' : 'Пауза'); }));
+  v.addEventListener('timeupdate', () => { if (v.duration) fill.style.width = (v.currentTime / v.duration * 100) + '%'; });
+  v.addEventListener('ended', close);
+  ov.querySelector('.intro-skip').addEventListener('click', close);
 }
 
 // ---------- роутер ----------
@@ -361,9 +405,11 @@ function render() {
       after = () => {
         timer = setInterval(() => { const e = document.getElementById('tm'); if (e) e.textContent = PK.tminus(PK.D.fin); }, 1000);
         if (!S.standby) mountMedia('video', PK.media('video/activation.mp4'), 'txv', 'INCOMING TRANSMISSION');
+        if (S.day === 2) mountMedia('audio', PK.media('audio/d0101.mp3'), 'txa', 'CORE TRANSMISSION · 01.01');
       };
   }
   $app.innerHTML = html;
+  if (!introChecked) { introChecked = true; if (!S.standby) intro(); }
   document.title = (sec ? sec.toUpperCase() + ' · ' : '') + 'PROJECT K // CONTROL CENTER';
   window.scrollTo(0, 0);
   if (after) after();

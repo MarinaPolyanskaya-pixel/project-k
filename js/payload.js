@@ -1,2 +1,3 @@
-// MISSION 02 - содержимое зашифровано кодом доступа (AES-GCM 256, PBKDF2-SHA256). Код здесь не хранится.
-window.PK_M02 = {"salt":"xck+T3aDvFnjPGLfF4Ge2g==","iv":"Nudbv5oXDivivbST","it":250000,"ct":"ebiPGINd73htocvh+4Ydltfms4cNUUWf7SPXCSU9XveR/eNxHD477n5NUDAMoxlICJc6Ly0vudsfggbiTo1rwGnH729J8erLcO9SW+XrSF+6oCynNnpwQGwhaeLdQBlcmM2Y"};
+// Награды миссий зашифрованы их кодами (AES-GCM 256, ключ PBKDF2-SHA256). Коды здесь не хранятся.
+// null - награда ещё не задана. Пересобрать: node tools/encode-payload.mjs <01|02|03> "<код>"
+window.PK_PAYLOAD = {"01":{"salt":"6eoaMC560kFPG7j3oFc73Q==","iv":"jaX1HxufEGs4Usrp","it":250000,"ct":"1ZrzdoHVE+p6jco8om27jZyTaOx8q0VMNYt2CDtycLxHD6/RhwO1In66xVoDYaE4zPwIete00+rGAcq3YTiZJBdrBtViqXz34Tq/curssXzp4nQ2QtMKcMc4dZZ7zw=="},"02":{"salt":"xck+T3aDvFnjPGLfF4Ge2g==","iv":"Nudbv5oXDivivbST","it":250000,"ct":"ebiPGINd73htocvh+4Ydltfms4cNUUWf7SPXCSU9XveR/eNxHD477n5NUDAMoxlICJc6Ly0vudsfggbiTo1rwGnH729J8erLcO9SW+XrSF+6oCynNnpwQGwhaeLdQBlcmM2Y"},"03":null};

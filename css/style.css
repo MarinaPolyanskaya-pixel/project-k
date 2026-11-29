@@ -188,6 +188,36 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .fin-video{width:100%;aspect-ratio:16/9;border:1px dashed var(--rail);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;letter-spacing:2px}
 .fin a{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--muted)}
 
+
+/* поле фразы (миссия 03) и ожидание */
+.code input.txt-in{font-size:18px;letter-spacing:3px;text-transform:uppercase}
+.code input:disabled,.code .btn:disabled{opacity:.45;cursor:not-allowed}
+.code .res.wait{color:var(--amber);letter-spacing:2px}
+
+/* ============ CORE TRANSMISSION: голос миссий и видео активации ============ */
+.tx-slot[hidden]{display:none}
+.tx{border:1px solid var(--cyan);background:rgba(57,208,230,.06);padding:12px 14px;display:flex;flex-direction:column;gap:10px;
+  clip-path:polygon(0 0,97% 0,100% 18%,100% 100%,3% 100%,0 82%)}
+.tx-h{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--cyan-l)}
+.tx-dot{width:8px;height:8px;border-radius:50%;background:var(--alert);box-shadow:0 0 0 0 rgba(224,36,63,.6);animation:txp 1.6s ease-out infinite}
+.tx.on .tx-dot{background:var(--cyan-l)}
+@keyframes txp{0%{box-shadow:0 0 0 0 rgba(224,36,63,.6)}100%{box-shadow:0 0 0 8px rgba(224,36,63,0)}}
+.tx-row{display:flex;align-items:center;gap:12px}
+.tx-btn{flex:none;width:40px;height:40px;border:1px solid var(--cyan);background:var(--night);color:var(--cyan-l);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)}
+.tx-btn svg{width:16px;height:16px}
+.tx-btn:hover{background:rgba(57,208,230,.18)}
+.tx-bar{flex:1;height:8px;background:var(--dim);cursor:pointer;position:relative}
+.tx-bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--cyan)}
+.tx-t{flex:none;font-family:var(--mono);font-size:11px;color:var(--text);min-width:42px;text-align:right}
+.tx-vid{position:relative;width:100%;aspect-ratio:16/9;background:#020406;border:1px solid var(--rail)}
+.tx-vid video{width:100%;height:100%;display:block;object-fit:contain;background:#020406}
+.tx-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border:1.5px solid var(--cyan-l);background:rgba(6,18,31,.7);
+  color:var(--cyan-l);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tx-big svg{width:24px;height:24px}
+.tx-big[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.tx-dot{animation:none}}
+
 /* ============ ТЕЛЕФОН ============ */
 @media (max-width:1100px){
   .cc{padding:14px 14px 90px;gap:12px}

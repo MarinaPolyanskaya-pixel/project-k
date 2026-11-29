@@ -17,14 +17,28 @@ const PK = (() => {
   const now = () => Date.now() + offset;
   const keep = (href) => q ? href + (href.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(q) : href;
 
+  // нормализация кодов (та же в tools/encode-payload.mjs): регистр, Ё/Е, только буквы и цифры; у SYNC CODE - без префикса ARC
+  const norm = (m, s) => {
+    let v = String(s).toUpperCase().replace(/Ё/g, 'Е').replace(/[^0-9A-ZА-Я]/g, '');
+    if (m === '01') v = v.replace(/^ARC/, '');
+    return v;
+  };
+
+  // медиа CORE (голос миссий, видео активации). ?media=<папка>/ - подмена папки для проверки
+  const mq = new URLSearchParams(location.search).get('media');
+  const mbase = mq && /^[\w\-\/]+\/$/.test(mq) && !mq.includes('..') ? mq : '';
+  const media = (p) => mbase + p;
+
   function state() {
     const t = now();
-    const solved2 = !!localStorage.getItem('pk_m02');
-    const st = (start, doneAt) => t < start ? 'locked' : (t >= doneAt ? 'done' : 'active');
+    const solved = (k) => !!localStorage.getItem('pk_m' + k);
+    // миссия засчитывается по введённому коду, а не по дате
+    const st = (start, k) => t < start ? 'locked' : (solved(k) ? 'done' : 'active');
+    const solved2 = solved('02');
     const m = {
-      '01': st(D.m1, D.m1 + DAY),
-      '02': t < D.m2 ? 'locked' : (solved2 ? 'done' : 'active'),
-      '03': st(D.m3, D.fin),
+      '01': st(D.m1, '01'),
+      '02': st(D.m2, '02'),
+      '03': st(D.m3, '03'),
     };
     const done = Object.values(m).filter(s => s === 'done').length;
     const day = Math.floor((t - D.act) / DAY) + 1;                 // 1 = 31.12 ... 8 = 07.01
@@ -49,7 +63,8 @@ const PK = (() => {
     '01': {
       title: 'THE ENERGY CORE', date: '02.01.2027', short: '02.01', time: '~15 MIN', sector: 'HOME LAB',
       briefing: 'Лаборатория работает на энергоблоке, который появился здесь задолго до PROJECT K. Этой ночью датчики CORE зафиксировали рядом с ним посторонний объект.',
-      tasks: ['Найти энергоблок лаборатории.', 'Найти то, что спрятано у энергоблока.', 'Сохранить найденное до MISSION 03.'],
+      tasks: ['Найти энергоблок лаборатории.', 'Найти то, что спрятано у энергоблока.',
+        'Ввести SYNC CODE с карточки компонента в Control Center → MISSION 01.', 'Сохранить найденное до MISSION 03.'],
       inside: '', reward: 'COMPONENT 01/02 · MAGNETIC CORE', note: 'Подсказка: фото энергоблока есть в досье, DOC K-02.',
       task: 'Найти источник питания лаборатории.',
     },
@@ -67,7 +82,8 @@ const PK = (() => {
       tasks: ['Скачать файл PROJECT KEY из Control Center.', 'Нарезать в Bambu Studio: PLA, сопло 0,4, слой 0,2.',
         'Поставить две паузы. Номера слоёв - на чертеже, LAYER MAP.',
         'Пауза 1 - вложить COMPONENT 01, точкой вверх. Пауза 2 - вложить COMPONENT 02.',
-        'До печати пролистать слои в предпросмотре. Внутри ключа для тебя оставлено сообщение, снаружи его не увидит никто.'],
+        'До печати пролистать слои в предпросмотре. Внутри ключа для тебя оставлено сообщение, снаружи его не увидит никто.',
+        'Ввести это сообщение в Control Center → MISSION 03. Это последний код.'],
       inside: '', reward: 'PROJECT KEY', note: 'Ящик FINAL примет ключ 07.01.2027.',
       task: 'Напечатать PROJECT KEY.',
     },
@@ -84,5 +100,5 @@ const PK = (() => {
     ['07.01', 'PHASE 03', 'UNLOCK', 'Ящик FINAL. ASSET 02 · ENGINEER, ASSET 03 · CREATE.'],
   ];
 
-  return { D, DAY, now, keep, state, tminus, MISSIONS, ROADMAP };
+  return { D, DAY, now, keep, state, tminus, norm, media, MISSIONS, ROADMAP };
 })();

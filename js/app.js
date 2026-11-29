@@ -5,10 +5,14 @@ const $app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let timer = null;
 
-// ---------- шифр MISSION 02: содержимое зашифровано кодом (AES-GCM, ключ PBKDF2), кода в исходниках нет ----------
+// ---------- шифр миссий: награда зашифрована кодом (AES-GCM, ключ PBKDF2), кодов в исходниках нет ----------
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function unlock(code) {
-  const P = window.PK_M02;
+const hasPayload = m => !!(window.PK_PAYLOAD && window.PK_PAYLOAD[m]);
+async function unlock(m, input) {
+  const P = window.PK_PAYLOAD && window.PK_PAYLOAD[m];
+  if (!P) throw new Error('no payload');
+  const code = PK.norm(m, input);
+  if (!code) throw new Error('empty');
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.salt), iterations: P.it, hash: 'SHA-256' },
     base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -100,6 +104,7 @@ function main(S) {
   <div class="eq-wrap"><div class="eq-lab">DATA STREAM THROUGHPUT</div><div class="eq">${eq}</div></div>
  </section>
  <section class="panel p-right" aria-label="Оповещения">
+  ${S.standby ? '' : '<div id="txv" class="tx-slot" hidden></div>'}
   <div class="h big">ALERTS</div>
   ${alertBox(S)}
   <div class="blk"><div class="h">SUBJECT TELEMETRY</div>
@@ -182,13 +187,14 @@ function missionDoc(S, k) {
     return `<li data-id="${id}" class="${localStorage.getItem(id) ? 'ok' : ''}" role="checkbox" aria-checked="${!!localStorage.getItem(id)}" tabindex="0"><i></i><span>${esc(t)}</span></li>`;
   }).join('');
   let extra = '';
-  if (k === '02') extra = `<div class="code" id="code"><div class="lbl" style="border:none;padding:0">ACCESS CODE</div>
-<form id="cf" autocomplete="off"><input id="ci" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="Код доступа" placeholder="······"><button class="btn inl" type="submit">SUBMIT</button></form>
-<div class="res" id="cr" role="status"></div></div>`;
-  if (k === '03') extra = `<div class="code" id="file"><div class="lbl" style="border:none;padding:0">FILE · PROJECT KEY</div><div class="res" id="fr">${S.solved2 ? 'DECRYPTING…' : 'LOCKED · MISSION 02 REQUIRED'}</div></div>`;
+  if (k === '01') extra = codeBox('SYNC CODE', 'numeric', '····', 'SYNC CODE с карточки компонента');
+  if (k === '02') extra = codeBox('ACCESS CODE', 'numeric', '······', 'Код доступа');
+  if (k === '03') extra = `<div class="code" id="file"><div class="lbl" style="border:none;padding:0">FILE · PROJECT KEY</div><div class="res" id="fr">${S.solved2 ? 'DECRYPTING…' : 'LOCKED · MISSION 02 REQUIRED'}</div></div>`
+    + codeBox('MESSAGE FROM LAYERS', 'text', 'СООБЩЕНИЕ ИЗ СЛОЁВ', 'Сообщение из слоёв ключа', !hasPayload('03'));
   return shell('MISSION ' + k, 'MISSIONS', `<article class="doc">
 <div class="doc-h"><div><div class="k">PROJECT K · MISSION BRIEF · ${k}/03</div><div class="t">MISSION ${k}</div><div class="s">${M.title}</div></div>
 <div class="fields"><span>OPEN</span><span>${M.date}</span><span>CLEARANCE</span><span>LEVEL 01</span><span>TIME</span><span>${esc(M.time)}</span></div></div>
+<div id="tx" class="tx-slot" hidden></div>
 <div class="lbl">BRIEFING</div><div class="para">${esc(M.briefing)}</div>
 <div class="lbl">OBJECTIVES</div><ul class="tasks">${tasks}</ul>
 ${M.inside ? `<div class="env"><div class="lbl">IN THIS ENVELOPE</div>${esc(M.inside)}</div>` : ''}
@@ -199,7 +205,46 @@ ${extra}
 }
 
 function grantedHTML(p) {
-  return `<div class="granted"><b>${esc(p.status)}</b>${esc(p.title)} · ${p.href ? `<a href="${esc(p.href)}" download>DOWNLOAD ${esc(p.file)}</a>` : esc(p.file)}</div>`;
+  const file = p.file ? ' · ' + (p.href ? `<a href="${esc(p.href)}" download>DOWNLOAD ${esc(p.file)}</a>` : esc(p.file)) : '';
+  return `<div class="granted"><b>${esc(p.status)}</b>${esc(p.title)}${file}</div>`;
+}
+
+function codeBox(label, mode, ph, aria, waiting = false) {
+  return `<div class="code" id="code"><div class="lbl" style="border:none;padding:0">${label}</div>
+<form id="cf" autocomplete="off"><input id="ci" inputmode="${mode}" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="64"
+ aria-label="${aria}" placeholder="${ph}"${waiting ? ' disabled' : ''} class="${mode === 'text' ? 'txt-in' : ''}"><button class="btn inl" type="submit"${waiting ? ' disabled' : ''}>SUBMIT</button></form>
+<div class="res${waiting ? ' wait' : ''}" id="cr" role="status">${waiting ? 'AWAITING KEY FABRICATION' : ''}</div></div>`;
+}
+
+// поле кода миссии: верный код расшифровывает награду, код запоминается (миссия засчитана)
+function wireCode(k) {
+  const box = document.getElementById('code');
+  if (!box) return;
+  const saved = localStorage.getItem('pk_m' + k);
+  if (saved) unlock(k, saved).then(p => { box.innerHTML = grantedHTML(p); }).catch(() => localStorage.removeItem('pk_m' + k));
+  const f = document.getElementById('cf'), inp = document.getElementById('ci'), out = document.getElementById('cr');
+  if (k === '02') inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, ''); });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (inp.disabled || !inp.value.trim()) return;
+    out.className = 'res'; out.textContent = 'VERIFYING…';
+    try {
+      const p = await unlock(k, inp.value);
+      localStorage.setItem('pk_m' + k, PK.norm(k, inp.value));
+      box.innerHTML = grantedHTML(p);
+      if (k === '02') wireFile();
+    } catch (err) {
+      out.className = 'res bad'; out.textContent = 'ACCESS DENIED · CODE REJECTED';
+      inp.select();
+    }
+  });
+}
+
+function wireFile() {
+  const saved = localStorage.getItem('pk_m02'), file = document.getElementById('file');
+  if (!saved || !file) return;
+  unlock('02', saved).then(p => { file.innerHTML = '<div class="lbl" style="border:none;padding:0">FILE · PROJECT KEY</div>' + grantedHTML(p); })
+    .catch(() => { const fr = document.getElementById('fr'); if (fr) fr.textContent = 'LOCKED · MISSION 02 REQUIRED'; });
 }
 
 function wireMission(k) {
@@ -212,32 +257,47 @@ function wireMission(k) {
     li.addEventListener('click', tog);
     li.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tog(); } });
   });
-  const saved = localStorage.getItem('pk_m02');
-  if (k === '02') {
-    const box = document.getElementById('code');
-    if (saved) unlock(saved).then(p => { box.innerHTML = grantedHTML(p); }).catch(() => localStorage.removeItem('pk_m02'));
-    const f = document.getElementById('cf'), inp = document.getElementById('ci'), out = document.getElementById('cr');
-    inp && inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, ''); });
-    f && f.addEventListener('submit', async e => {
-      e.preventDefault();
-      const v = inp.value.trim();
-      if (!v) return;
-      out.className = 'res'; out.textContent = 'VERIFYING…';
-      try {
-        const p = await unlock(v);
-        localStorage.setItem('pk_m02', v);
-        box.innerHTML = grantedHTML(p);
-      } catch (err) {
-        out.className = 'res bad'; out.textContent = 'ACCESS DENIED · CODE REJECTED';
-        inp.select();
-      }
-    });
-  }
-  if (k === '03' && saved) {
-    const fr = document.getElementById('fr');
-    unlock(saved).then(p => { document.getElementById('file').innerHTML = '<div class="lbl" style="border:none;padding:0">FILE · PROJECT KEY</div>' + grantedHTML(p); })
-      .catch(() => { fr.textContent = 'LOCKED · MISSION 02 REQUIRED'; });
-  }
+  wireCode(k);
+  if (k === '03') wireFile();
+}
+
+// ---------- голос и видео CORE: блок появляется, только если файл есть (HEAD) ----------
+const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3 L17 10 L5 17 Z" fill="currentColor"/></svg>';
+const PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4.5" height="14" fill="currentColor"/><rect x="11.5" y="3" width="4.5" height="14" fill="currentColor"/></svg>';
+const mmss = s => isFinite(s) ? String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '--:--';
+async function exists(url) {
+  try { const r = await fetch(url, { method: 'HEAD', cache: 'no-store' }); return r.ok; } catch (e) { return false; }
+}
+async function mountMedia(kind, url, slotId, title) {
+  const slot = document.getElementById(slotId);
+  if (!slot || !(await exists(url)) || !document.body.contains(slot)) return;
+  const tag = kind === 'video'
+    ? `<div class="tx-vid"><video playsinline preload="metadata" src="${url}"></video><button class="tx-big" type="button" aria-label="Смотреть">${PLAY}</button></div>`
+    : `<audio preload="metadata" src="${url}"></audio>`;
+  slot.innerHTML = `<div class="tx"><div class="tx-h"><span class="tx-dot"></span>${title}</div>${tag}
+<div class="tx-row"><button class="tx-btn" type="button" aria-label="Воспроизвести">${PLAY}</button>
+<div class="tx-bar" role="slider" aria-label="Перемотка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i></i></div><span class="tx-t">00:00</span></div></div>`;
+  slot.hidden = false;
+  const el = slot.querySelector(kind), btn = slot.querySelector('.tx-btn'), big = slot.querySelector('.tx-big');
+  const bar = slot.querySelector('.tx-bar'), fill = bar.querySelector('i'), tt = slot.querySelector('.tx-t');
+  const sync = () => {
+    const d = el.duration, c = el.currentTime, p = d ? c / d * 100 : 0;
+    fill.style.width = p + '%'; bar.setAttribute('aria-valuenow', Math.round(p));
+    tt.textContent = el.paused && !c ? mmss(d) : mmss(c);
+    const ico = el.paused ? PLAY : PAUSE;
+    if (btn.dataset.s !== String(el.paused)) { btn.innerHTML = ico; btn.dataset.s = String(el.paused); btn.setAttribute('aria-label', el.paused ? 'Воспроизвести' : 'Пауза'); }
+    if (big) big.hidden = !el.paused;
+    slot.querySelector('.tx').classList.toggle('on', !el.paused);
+  };
+  const toggle = () => { el.paused ? el.play().catch(() => {}) : el.pause(); };
+  btn.addEventListener('click', toggle);
+  if (big) big.addEventListener('click', toggle);
+  if (kind === 'video') el.addEventListener('click', toggle);
+  const seek = x => { const r = bar.getBoundingClientRect(); if (el.duration) el.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * el.duration; };
+  bar.addEventListener('click', e => seek(e.clientX));
+  bar.addEventListener('keydown', e => { if (!el.duration) return; if (e.key === 'ArrowRight') el.currentTime += 5; if (e.key === 'ArrowLeft') el.currentTime -= 5; });
+  ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata'].forEach(ev => el.addEventListener(ev, sync));
+  sync();
 }
 
 // ---------- SUBJECT / ARSENAL / LOG ----------
@@ -265,9 +325,9 @@ function arsenal(S) {
     ['ASSET 01/03', 'BUILD', 'ISSUED 31.12.2026', chip('ok', 'ISSUED')],
     ['ASSET 02/03', 'ENGINEER', S.final ? 'ISSUED 07.01.2027' : 'LOCATION: FINAL BOX', S.final ? chip('ok', 'ISSUED') : chip('lk', 'LOCKED')],
     ['ASSET 03/03', 'CREATE', S.final ? 'ISSUED 07.01.2027' : 'LOCATION: FINAL BOX', S.final ? chip('ok', 'ISSUED') : chip('lk', 'LOCKED')],
-    ['COMPONENT 01/02', 'MAGNETIC CORE', 'MISSION 01 · 02.01.2027', t >= D.m1 ? chip('ok', 'FOUND') : chip('wt', 'NOT FOUND')],
+    ['COMPONENT 01/02', 'MAGNETIC CORE', 'MISSION 01 · 02.01.2027', S.m['01'] === 'done' ? chip('ok', 'FOUND') : chip('wt', 'NOT FOUND')],
     ['COMPONENT 02/02', 'SIGNAL CHIP', 'NFC · NTAG215 · MISSION 02', t >= D.m2 ? chip('ok', 'ISSUED') : chip('wt', 'PENDING')],
-    ['PROJECT KEY', 'PROJECT KEY', 'MISSION 03 · 06.01.2027', t >= D.m3 ? chip('ok', 'FABRICATION') : chip('lk', 'NOT FABRICATED')],
+    ['PROJECT KEY', 'PROJECT KEY', 'MISSION 03 · 06.01.2027', S.m['03'] === 'done' ? chip('ok', 'AUTHENTICATED') : t >= D.m3 ? chip('wt', 'FABRICATION') : chip('lk', 'NOT FABRICATED')],
   ];
   const cards = A.map(([n, w, d, c]) => `<div class="as"><span class="n">${n}</span><span class="w">${w}</span><span class="d">${d}</span>${c}</div>`).join('');
   return shell('ARSENAL', 'ARSENAL', `<div class="ars">${cards}</div>`);
@@ -295,11 +355,14 @@ function render() {
     case 'arsenal': html = arsenal(S); break;
     case 'log': html = log(S); break;
     case 'missions':
-      if (sub) { html = missionDoc(S, sub); after = () => !S.standby && S.m[sub] && S.m[sub] !== 'locked' && wireMission(sub); }
+      if (sub) { html = missionDoc(S, sub); after = () => { if (!S.standby && S.m[sub] && S.m[sub] !== 'locked') { wireMission(sub); mountMedia('audio', PK.media(`audio/m${sub}.mp3`), 'tx', 'CORE TRANSMISSION'); } }; }
       else html = missions(S);
       break;
     default: html = main(S);
-      after = () => { timer = setInterval(() => { const e = document.getElementById('tm'); if (e) e.textContent = PK.tminus(PK.D.fin); }, 1000); };
+      after = () => {
+        timer = setInterval(() => { const e = document.getElementById('tm'); if (e) e.textContent = PK.tminus(PK.D.fin); }, 1000);
+        if (!S.standby) mountMedia('video', PK.media('video/activation.mp4'), 'txv', 'INCOMING TRANSMISSION');
+      };
   }
   $app.innerHTML = html;
   document.title = (sec ? sec.toUpperCase() + ' · ' : '') + 'PROJECT K // CONTROL CENTER';

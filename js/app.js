@@ -303,17 +303,16 @@ async function mountMedia(kind, url, slotId, title) {
 // ---------- SUBJECT / ARSENAL / LOG ----------
 function subject(S) {
   if (S.standby) return shell('SUBJECT', 'SUBJECT', STANDBY());
-  const F = [['SPECIALIZATION', 'ИНЖЕНЕР · ПРОДУКТ'], ['TITLE', 'PROJECT OWNER'], ['TOOLS', 'ПАЯЛЬНИК · ARDUINO'], ['LEGO', 'УЯЗВИМ'],
-    ['FLEET', 'BAMBU LAB'], ['MARVEL', 'УЯЗВИМ'], ['WEAKNESS', 'LEGO TECHNIC', 1], ['MECHANISMS', 'УЯЗВИМ'],
-    ['LANGUAGES', 'RU · G-CODE · ARDUINO'], ['CURIOSITY', '98%']];
+  const P = PK.TX.profile, F = P.fields;
   const f = F.map(([a, b, r]) => `<div class="pf"><span>${a}</span><b class="${r ? 'red' : ''}">${b}</b></div>`).join('');
   return shell('SUBJECT', 'SUBJECT', `<article class="doc">
 <div class="doc-h"><div><div class="k">PROJECT K · SUBJECT PROFILE · DOC K-02</div><div class="t">KIRILL</div><div class="s">ACTIVE - ENGINEER</div></div>
 <div class="fields"><span>ID No.</span><span>K-0107</span><span>DOB</span><span>07/01/<i class="cls">CLASSIFIED</i></span><span>ACCESS LEVEL</span><span>${S.level} · ПОВЫШАЕТСЯ</span></div></div>
 <div class="prof">${f}</div>
+${P.rows.map(([a, b]) => `<div class="lbl">${a}</div><div class="para">${esc(b)}</div>`).join('')}
 <div class="lbl">MISSION QUALIFICATIONS</div>
-<div class="para">Собирает сложные системы. Находит решение там, где нет инструкции. Внутренний ребёнок периодически перехватывает управление - показатель признан критически важным и подлежит сохранению.</div>
-<div class="lbl">THREAT LEVEL</div><div class="note" style="font-size:18px">ВЫСОКИЙ - при обнаружении нового конструктора</div>
+<div class="para">${esc(P.qual)}</div>
+<div class="lbl">THREAT LEVEL</div><div class="note" style="font-size:18px">${esc(P.threat)}</div>
 </article>`);
 }
 

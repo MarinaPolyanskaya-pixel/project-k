@@ -196,7 +196,10 @@ function missionDoc(S, k) {
     return `<li data-id="${id}" class="${localStorage.getItem(id) ? 'ok' : ''}" role="checkbox" aria-checked="${!!localStorage.getItem(id)}" tabindex="0"><i></i><span>${esc(t)}</span></li>`;
   }).join('');
   let extra = '';
-  if (k === '01') extra = codeBox('SYNC CODE', 'numeric', '····', 'SYNC CODE с карточки компонента');
+  if (k === '01') {
+    const calOk = CAL.solved() || !!localStorage.getItem('pk_m01');
+    extra = CAL.block(calOk) + codeBox('SYNC CODE', 'numeric', '····', 'SYNC CODE с карточки компонента', calOk ? false : (PK.TX.cal || {}).locked);
+  }
   if (k === '02') extra = codeBox('ACCESS CODE', 'numeric', '······', 'Код доступа');
   if (k === '03') extra = `<div class="code" id="file"><div class="lbl" style="border:none;padding:0">FILE · PROJECT KEY</div><div class="res" id="fr">${S.solved2 ? 'DECRYPTING…' : 'LOCKED · MISSION 02 REQUIRED'}</div></div>`
     + codeBox('MESSAGE FROM LAYERS', 'text', 'СООБЩЕНИЕ ИЗ СЛОЁВ', 'Сообщение из слоёв ключа', !hasPayload('03'));
@@ -215,14 +218,32 @@ ${extra}
 
 function grantedHTML(p) {
   const file = p.file ? ' · ' + (p.href ? `<a href="${esc(p.href)}" download>DOWNLOAD ${esc(p.file)}</a>` : esc(p.file)) : '';
-  return `<div class="granted"><b>${esc(p.status)}</b>${esc(p.title)}${file}</div>`;
+  return `<div class="granted"><b>${esc(p.status)}</b>${esc(p.title)}${file}</div>`
+    + (p.audio ? '<div id="txr" class="tx-slot" hidden></div>' : '')
+    + (p.msg ? `<div class="para granted-msg">${esc(p.msg)}</div>` : '');
+}
+// награда в блок: голос (если есть) зашифрован вместе с наградой и проигрывается из памяти, отдельным файлом не лежит
+function showGranted(box, p) {
+  box.innerHTML = grantedHTML(p);
+  if (p.audio && /^data:audio\/mpeg;base64,/.test(p.audio)) {
+    const bin = b64(p.audio.split(',')[1]);
+    mountMedia('audio', URL.createObjectURL(new Blob([bin], { type: 'audio/mpeg' })), 'txr', p.audioTitle || 'CORE TRANSMISSION');
+  }
 }
 
 function codeBox(label, mode, ph, aria, waiting = false) {
+  const msg = typeof waiting === 'string' ? waiting : 'AWAITING KEY FABRICATION';
   return `<div class="code" id="code"><div class="lbl" style="border:none;padding:0">${label}</div>
 <form id="cf" autocomplete="off"><input id="ci" inputmode="${mode}" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="64"
  aria-label="${aria}" placeholder="${ph}"${waiting ? ' disabled' : ''} class="${mode === 'text' ? 'txt-in' : ''}"><button class="btn inl" type="submit"${waiting ? ' disabled' : ''}>SUBMIT</button></form>
-<div class="res${waiting ? ' wait' : ''}" id="cr" role="status">${waiting ? 'AWAITING KEY FABRICATION' : ''}</div></div>`;
+<div class="res${waiting ? ' wait' : ''}" id="cr" role="status">${waiting ? esc(msg) : ''}</div></div>`;
+}
+// калибровка пройдена -> поле SYNC CODE открывается
+function enableCode() {
+  const inp = document.getElementById('ci'), btn = document.querySelector('#cf button'), out = document.getElementById('cr');
+  if (!inp) return;
+  inp.disabled = false; if (btn) btn.disabled = false;
+  if (out) { out.className = 'res'; out.textContent = ''; }
 }
 
 // поле кода миссии: верный код расшифровывает награду, код запоминается (миссия засчитана)
@@ -230,7 +251,7 @@ function wireCode(k) {
   const box = document.getElementById('code');
   if (!box) return;
   const saved = localStorage.getItem('pk_m' + k);
-  if (saved) unlock(k, saved).then(p => { box.innerHTML = grantedHTML(p); }).catch(() => localStorage.removeItem('pk_m' + k));
+  if (saved) unlock(k, saved).then(p => showGranted(box, p)).catch(() => localStorage.removeItem('pk_m' + k));
   const f = document.getElementById('cf'), inp = document.getElementById('ci'), out = document.getElementById('cr');
   if (k === '02') inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, ''); });
   f.addEventListener('submit', async e => {
@@ -240,7 +261,7 @@ function wireCode(k) {
     try {
       const p = await unlock(k, inp.value);
       localStorage.setItem('pk_m' + k, PK.norm(k, inp.value));
-      box.innerHTML = grantedHTML(p);
+      showGranted(box, p);
       if (k === '02') wireFile();
     } catch (err) {
       out.className = 'res bad'; out.textContent = 'ACCESS DENIED · CODE REJECTED';
@@ -267,6 +288,7 @@ function wireMission(k) {
     li.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tog(); } });
   });
   wireCode(k);
+  if (k === '01' && !localStorage.getItem('pk_m01')) CAL.mount(enableCode);
   if (k === '03') wireFile();
 }
 
@@ -275,6 +297,7 @@ const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3 L17 10 L
 const PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4.5" height="14" fill="currentColor"/><rect x="11.5" y="3" width="4.5" height="14" fill="currentColor"/></svg>';
 const mmss = s => isFinite(s) ? String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '--:--';
 async function exists(url) {
+  if (url.startsWith('blob:')) return true;
   try { const r = await fetch(url, { method: 'HEAD', cache: 'no-store' }); return r.ok; } catch (e) { return false; }
 }
 async function mountMedia(kind, url, slotId, title) {
@@ -332,7 +355,9 @@ function arsenal(S) {
   const A = [
     ['ASSET 01/03', 'BUILD', 'ISSUED 31.12.2026', chip('ok', 'ISSUED')],
     ['ASSET 02/03', 'ENGINEER', S.final ? 'ISSUED 07.01.2027' : 'LOCATION: FINAL BOX', S.final ? chip('ok', 'ISSUED') : chip('lk', 'LOCKED')],
-    ['ASSET 03/03', 'CREATE', S.final ? 'ISSUED 07.01.2027' : 'LOCATION: FINAL BOX', S.final ? chip('ok', 'ISSUED') : chip('lk', 'LOCKED')],
+    // ASSET 03 выдаётся раньше срока - наградой MISSION 01 (решение куратора 04.12)
+    S.m['01'] === 'done' ? ['ASSET 03/03', 'CREATE', 'ISSUED EARLY · 02.01.2027', chip('ok', 'ISSUED')]
+      : ['ASSET 03/03', 'CREATE', 'LOCATION: FINAL BOX', chip('lk', 'LOCKED')],
     ['COMPONENT 01/02', 'MAGNETIC CORE', 'MISSION 01 · 02.01.2027', S.m['01'] === 'done' ? chip('ok', 'FOUND') : chip('wt', 'NOT FOUND')],
     ['COMPONENT 02/02', 'SIGNAL CHIP', 'NFC · NTAG215 · MISSION 02', t >= D.m2 ? chip('ok', 'ISSUED') : chip('wt', 'PENDING')],
     ['PROJECT KEY', 'PROJECT KEY', 'MISSION 03 · 06.01.2027', S.m['03'] === 'done' ? chip('ok', 'AUTHENTICATED') : t >= D.m3 ? chip('wt', 'FABRICATION') : chip('lk', 'NOT FABRICATED')],

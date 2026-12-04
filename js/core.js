@@ -62,7 +62,7 @@ const PK = (() => {
 
   const MISSIONS = {
     '01': {
-      title: 'THE ENERGY CORE', date: '02.01.2027', short: '02.01', time: '~15 MIN', sector: 'HOME LAB',
+      title: 'THE ENERGY CORE', date: '02.01.2027', short: '02.01', time: '~30 MIN', sector: 'HOME LAB',
       reward: 'COMPONENT 01/02 · MAGNETIC CORE', task: 'Найти источник питания лаборатории.', ...TX.missions['01'],
     },
     '02': {

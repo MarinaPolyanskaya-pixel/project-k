@@ -355,15 +355,30 @@ function arsenal(S) {
   const A = [
     ['ASSET 01/03', 'BUILD', 'ISSUED 31.12.2026', chip('ok', 'ISSUED')],
     ['ASSET 02/03', 'ENGINEER', S.final ? 'ISSUED 07.01.2027' : 'LOCATION: FINAL BOX', S.final ? chip('ok', 'ISSUED') : chip('lk', 'LOCKED')],
-    // ASSET 03 выдаётся раньше срока - наградой MISSION 01 (решение куратора 04.12)
-    S.m['01'] === 'done' ? ['ASSET 03/03', 'CREATE', 'ISSUED EARLY · 02.01.2027', chip('ok', 'ISSUED')]
-      : ['ASSET 03/03', 'CREATE', 'LOCATION: FINAL BOX', chip('lk', 'LOCKED')],
+    ['ASSET 03/03', 'CREATE', S.final ? 'ISSUED 07.01.2027' : 'LOCATION: FINAL BOX', S.final ? chip('ok', 'ISSUED') : chip('lk', 'LOCKED')],
     ['COMPONENT 01/02', 'MAGNETIC CORE', 'MISSION 01 · 02.01.2027', S.m['01'] === 'done' ? chip('ok', 'FOUND') : chip('wt', 'NOT FOUND')],
     ['COMPONENT 02/02', 'SIGNAL CHIP', 'NFC · NTAG215 · MISSION 02', t >= D.m2 ? chip('ok', 'ISSUED') : chip('wt', 'PENDING')],
     ['PROJECT KEY', 'PROJECT KEY', 'MISSION 03 · 06.01.2027', S.m['03'] === 'done' ? chip('ok', 'AUTHENTICATED') : t >= D.m3 ? chip('wt', 'FABRICATION') : chip('lk', 'NOT FABRICATED')],
   ];
   const cards = A.map(([n, w, d, c]) => `<div class="as"><span class="n">${n}</span><span class="w">${w}</span><span class="d">${d}</span>${c}</div>`).join('');
   return shell('ARSENAL', 'ARSENAL', `<div class="ars">${cards}</div>`);
+}
+
+// награды миссий могут менять статусы арсенала: правки приходят только из расшифрованной награды (p.arsenal)
+function wireArsenal() {
+  ['01', '02', '03'].forEach(k => {
+    const saved = localStorage.getItem('pk_m' + k);
+    if (!saved || !hasPayload(k)) return;
+    unlock(k, saved).then(p => {
+      Object.entries(p.arsenal || {}).forEach(([n, v]) => {
+        const el = [...document.querySelectorAll('.as')].find(x => x.querySelector('.n').textContent === n);
+        if (!el || !Array.isArray(v)) return;
+        el.querySelector('.d').textContent = v[0];
+        const ch = el.querySelector('.chip');
+        if (ch && v[1]) { ch.className = 'chip ok'; ch.textContent = v[1]; }
+      });
+    }).catch(() => {});
+  });
 }
 
 function log(S) {
@@ -427,7 +442,7 @@ function render() {
   let html, after = null;
   switch (sec) {
     case 'subject': html = subject(S); break;
-    case 'arsenal': html = arsenal(S); break;
+    case 'arsenal': html = arsenal(S); after = () => { if (!S.standby) wireArsenal(); }; break;
     case 'log': html = log(S); break;
     case 'missions':
       if (sub) { html = missionDoc(S, sub); after = () => { if (!S.standby && S.m[sub] && S.m[sub] !== 'locked') { wireMission(sub); mountMedia('audio', PK.media(`audio/m${sub}.mp3`), 'tx', 'CORE TRANSMISSION'); } }; }

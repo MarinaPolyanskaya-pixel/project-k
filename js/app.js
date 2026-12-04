@@ -411,8 +411,10 @@ function render() {
     default: html = main(S);
       after = () => {
         timer = setInterval(() => { const e = document.getElementById('tm'); if (e) e.textContent = PK.tminus(PK.D.fin); }, 1000);
-        const idk = document.getElementById('idk');  // скрытый вход в настройку уведомлений: 5 касаний за 3 с
-        if (idk) { let n = 0, t0 = 0; idk.addEventListener('click', () => { const t = Date.now(); if (t - t0 > 3000) n = 0; t0 = t; if (++n >= 5) location.href = 'setup.html'; }); }
+        // скрытый вход в настройку уведомлений: 5 касаний за 3 с по «ID K-0107» или по заголовку CONTROL CENTER
+        let n = 0, t0 = 0;
+        const tap = () => { const t = Date.now(); if (t - t0 > 3000) n = 0; t0 = t; if (++n >= 5) location.href = 'setup.html'; };
+        [document.getElementById('idk'), document.querySelector('.cc-top .cc-tab')].forEach(el => el && el.addEventListener('click', tap));
         if (!S.standby) mountMedia('video', PK.media('video/activation.mp4'), 'txv', 'INCOMING TRANSMISSION');
         const cd = CORE_DAY[S.day];
         if (cd) mountMedia('audio', PK.media(`audio/d${cd.replace('.', '')}.mp3`), 'txa', `CORE TRANSMISSION · ${cd}`);

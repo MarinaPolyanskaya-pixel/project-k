@@ -62,6 +62,13 @@ function hud(S) {
 <text x="408" y="250" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#B6C7D6">NEXT: ${next}</text></svg>`;
 }
 
+// Сообщения CORE на главном по дням (день 1 = 31.12): текст всегда, голос - если есть файл audio/dДДММ.mp3
+const CORE_DAY = { 2: '01.01', 6: '05.01', 8: '07.01' };
+function coreNote(S) {
+  const k = CORE_DAY[S.day], t = k && PK.TX && PK.TX.core && PK.TX.core[k];
+  return t ? `<div class="tx core-note"><div class="tx-h"><span class="tx-dot"></span>CORE · ${k}</div><div class="tx-text">${esc(t)}</div></div>` : '';
+}
+
 function alertBox(S) {
   const TRI = c => `<svg viewBox="0 0 40 36" width="40" height="36" aria-hidden="true"><path d="M20 2 L38 34 L2 34 Z" fill="none" stroke="${c}" stroke-width="2.5"/><line x1="20" y1="13" x2="20" y2="24" stroke="${c}" stroke-width="3"/><circle cx="20" cy="29" r="1.8" fill="${c}"/></svg>`;
   if (S.standby) return `<div class="alert info">${TRI('#39D0E6')}<div><div class="t">SYSTEM STANDBY</div><div class="b">ACTIVATION 31.12.2026</div></div></div>`;
@@ -91,7 +98,7 @@ function main(S) {
   const H = [10, 18, 26, 14, 32, 40, 22, 12, 28, 36, 20, 16, 30, 42, 24, 10, 18, 34, 26, 14, 38, 30, 20, 12, 22, 40, 28, 16, 34, 24, 12, 20, 30, 18, 36, 26, 14, 28, 40, 22, 16, 32, 20, 10, 26, 18, 12, 8];
   const eq = H.map((h, i) => `<i class="${i % 9 === 4 ? 'r' : ''}" style="height:${h}px;animation-delay:${(i * 137 % 1600) / 1000}s"></i>`).join('');
   return `<div class="cc${S.standby ? ' standby' : ''}">
-<header class="cc-top"><span class="meta">SUBJECT: KIRILL · LINK: ${S.standby ? 'STANDBY' : 'STABLE'}</span><div class="cc-tab">PROJECT K // CONTROL CENTER v1.0</div><span class="meta">ID K-0107</span></header>
+<header class="cc-top"><span class="meta">SUBJECT: KIRILL · LINK: ${S.standby ? 'STANDBY' : 'STABLE'}</span><div class="cc-tab">PROJECT K // CONTROL CENTER v1.0</div><span class="meta" id="idk">ID K-0107</span></header>
 <div class="cc-grid">
  <section class="panel p-left" aria-label="Система">
   <div class="blk"><div class="h big">SYSTEM OVERVIEW</div><div class="small">STATUS: ${S.standby ? 'STANDBY' : 'ONLINE'}<br>CORE_TEMPERATURE: 36.6°C<br>MODE: HOLIDAY</div></div>
@@ -106,7 +113,7 @@ function main(S) {
  </section>
  <section class="panel p-right" aria-label="Оповещения">
   ${S.standby ? '' : '<div id="txv" class="tx-slot" hidden></div>'}
-  ${S.day === 2 ? '<div id="txa" class="tx-slot" hidden></div>' : ''}
+  ${CORE_DAY[S.day] ? '<div id="txa" class="tx-slot" hidden></div>' + coreNote(S) : ''}
   <div class="h big">ALERTS</div>
   ${alertBox(S)}
   <div class="blk"><div class="h">SUBJECT TELEMETRY</div>
@@ -404,8 +411,11 @@ function render() {
     default: html = main(S);
       after = () => {
         timer = setInterval(() => { const e = document.getElementById('tm'); if (e) e.textContent = PK.tminus(PK.D.fin); }, 1000);
+        const idk = document.getElementById('idk');  // скрытый вход в настройку уведомлений: 5 касаний за 3 с
+        if (idk) { let n = 0, t0 = 0; idk.addEventListener('click', () => { const t = Date.now(); if (t - t0 > 3000) n = 0; t0 = t; if (++n >= 5) location.href = 'setup.html'; }); }
         if (!S.standby) mountMedia('video', PK.media('video/activation.mp4'), 'txv', 'INCOMING TRANSMISSION');
-        if (S.day === 2) mountMedia('audio', PK.media('audio/d0101.mp3'), 'txa', 'CORE TRANSMISSION · 01.01');
+        const cd = CORE_DAY[S.day];
+        if (cd) mountMedia('audio', PK.media(`audio/d${cd.replace('.', '')}.mp3`), 'txa', `CORE TRANSMISSION · ${cd}`);
       };
   }
   $app.innerHTML = html;

@@ -286,3 +286,7 @@ html.intro-open,html.intro-open body{overflow:hidden}
   display:flex;align-items:center;gap:12px}
 .lognote{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--alert-l)}
 @media (prefers-reduced-motion:reduce){.intro-k,.intro-accept{animation:none}}
+
+/* сообщение CORE дня (текст) */
+.core-note{margin-top:10px}
+.core-note .tx-text{font-size:14px;line-height:1.55;color:var(--white)}

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06121F">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CORE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>CORE · SETUP</title>
+<style>
+@font-face{font-family:'Exo 2';src:url(fonts/Exo2-VF.woff) format('woff');font-weight:100 900;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url(fonts/JetBrainsMono-VF.woff) format('woff');font-weight:100 800;font-display:swap}
+:root{--night:#06121F;--panel:#0B1E30;--line:#1D4A63;--cyan:#39D0E6;--cyan-l:#8FE6F2;--ink:#E6EEF4;--mute:#8FA7BA;--red:#E0243F;--ok:#3DDC97;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--ink);font-family:'Exo 2',system-ui,sans-serif;font-size:16px;line-height:1.45}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 24px) max(18px,env(safe-area-inset-right,0px)) 40px max(18px,env(safe-area-inset-left,0px))}
+.k{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:2px;color:var(--mute)}
+h1{font-size:26px;letter-spacing:3px;margin:6px 0 16px;color:var(--cyan-l)}
+.card{background:var(--panel);border:1px solid var(--line);padding:14px 16px;margin:12px 0}
+.card h2{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:2px;color:var(--cyan);margin:0 0 8px;font-weight:600}
+ol{margin:0;padding-left:20px}li{margin:4px 0}
+button{font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:2px;padding:14px 16px;width:100%;border:1px solid var(--cyan);background:var(--cyan);color:var(--night);font-weight:600;cursor:pointer;margin-top:8px}
+button.ghost{background:transparent;color:var(--cyan-l)}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:2px solid #F2A93B;outline-offset:2px}
+.who{display:flex;gap:8px;margin-top:6px}.who label{flex:1;border:1px solid var(--line);padding:10px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:1px;cursor:pointer}
+.who input{position:absolute;opacity:0}.who input:checked+span{color:var(--cyan-l)}.who label:has(input:checked){border-color:var(--cyan)}
+textarea{width:100%;min-height:150px;background:#03101B;color:var(--cyan-l);border:1px solid var(--line);font-family:'JetBrains Mono',monospace;font-size:11px;padding:10px;margin-top:8px}
+.st{font-family:'JetBrains Mono',monospace;font-size:13px;margin-top:8px;color:var(--mute)}
+.st.ok{color:var(--ok)}.st.bad{color:var(--red)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="k">PROJECT K · CORE · НАСТРОЙКА КАНАЛА СВЯЗИ</div>
+  <h1>CORE SETUP</h1>
+
+  <div class="card" id="install" hidden>
+    <h2>СНАЧАЛА - НА ЭКРАН «ДОМОЙ»</h2>
+    <ol>
+      <li>Откройте в Safari адрес Control Center: <span class="k" style="letter-spacing:0">marinapolyanskaya-pixel.github.io/project-k/</span></li>
+      <li>Внизу кнопка «Поделиться» (квадрат со стрелкой) → «На экран «Домой»» → «Добавить».</li>
+      <li>Откройте появившийся значок CORE с экрана «Домой».</li>
+      <li>В приложении 5 раз быстро коснитесь надписи <b>ID K-0107</b> в правом верхнем углу - откроется эта настройка.</li>
+    </ol>
+    <div class="st">Уведомления на iPhone работают только в приложении с экрана «Домой», iOS 16.4 и новее.</div>
+  </div>
+
+  <div class="card" id="steps">
+    <h2>1 · ЧЕЙ ЭТО ТЕЛЕФОН</h2>
+    <div class="who" role="radiogroup" aria-label="Чей телефон">
+      <label><input type="radio" name="who" id="who-k" value="kirill" checked><span>КИРИЛЛ</span></label>
+      <label><input type="radio" name="who" id="who-m" value="marina"><span>МАРИНА</span></label>
+    </div>
+    <h2 style="margin-top:16px">2 · РАЗРЕШИТЬ УВЕДОМЛЕНИЯ</h2>
+    <button id="allow" type="button">РАЗРЕШИТЬ УВЕДОМЛЕНИЯ</button>
+    <div class="st" id="st">Нажмите и подтвердите запрос iPhone.</div>
+    <div id="out" hidden>
+      <h2 style="margin-top:16px">3 · СКОПИРОВАТЬ И ОТПРАВИТЬ CLAUDE</h2>
+      <textarea id="json" readonly aria-label="Данные подписки"></textarea>
+      <button id="copy" type="button">СКОПИРОВАТЬ</button>
+      <button id="local" class="ghost" type="button">ПРОВЕРИТЬ ПОКАЗ УВЕДОМЛЕНИЯ</button>
+      <div class="st" id="st2"></div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+const VAPID = 'BNx6-thhvStJ1Vnhdr7PalosGJvIHD8ozhvqO1eMSHWn15TSf5jtHX-kh9X-cI2hFgB6sboBPogsE19k37vb9oc';
+const $ = id => document.getElementById(id);
+const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+if (!standalone) $('install').hidden = false;
+let reg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).then(r => { reg = r; }).catch(() => {});
+if (!supported) { $('allow').disabled = true; $('st').textContent = 'На этом устройстве или в этом окне уведомления недоступны. Откройте CORE с экрана «Домой».'; $('st').className = 'st bad'; }
+
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+const who = () => (document.querySelector('input[name=who]:checked') || {}).value || 'kirill';
+
+$('allow').addEventListener('click', async () => {
+  const st = $('st');
+  let perm;
+  try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; }
+  if (perm !== 'granted') { st.textContent = 'Уведомления не разрешены. Настройки → Уведомления → CORE → Допуск уведомлений, затем нажмите ещё раз.'; st.className = 'st bad'; return; }
+  try {
+    const r = reg || await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    let sub = await r.pushManager.getSubscription();
+    if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+    $('json').value = JSON.stringify({ name: who(), sub: sub.toJSON() });
+    $('out').hidden = false;
+    st.textContent = 'Канал связи создан.'; st.className = 'st ok';
+  } catch (e) {
+    st.textContent = 'Не получилось подписаться: ' + (e && e.message || e) + '. Откройте CORE с экрана «Домой» и повторите.'; st.className = 'st bad';
+  }
+});
+
+$('copy').addEventListener('click', () => {
+  const t = $('json').value, st2 = $('st2');
+  const fallback = () => { $('json').focus(); $('json').select(); st2.textContent = 'Текст выделен - нажмите «Скопировать» в меню.'; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => { st2.textContent = 'Скопировано. Отправьте Claude.'; st2.className = 'st ok'; }, fallback);
+  else fallback();
+});
+
+$('local').addEventListener('click', async () => {
+  try {
+    const r = await navigator.serviceWorker.ready;
+    await r.showNotification('CORE · TEST', { body: 'Уведомления показываются. Сервер пришлёт пробное следом.', icon: 'icons/icon-192.png', tag: 'local-test' });
+    $('st2').textContent = 'Уведомление отправлено на экран.'; $('st2').className = 'st ok';
+  } catch (e) { $('st2').textContent = 'Не показалось: ' + (e && e.message || e); $('st2').className = 'st bad'; }
+});
+</script>
+</body>
+</html>

@@ -196,10 +196,7 @@ function missionDoc(S, k) {
     return `<li data-id="${id}" class="${localStorage.getItem(id) ? 'ok' : ''}" role="checkbox" aria-checked="${!!localStorage.getItem(id)}" tabindex="0"><i></i><span>${esc(t)}</span></li>`;
   }).join('');
   let extra = '';
-  if (k === '01') {
-    const calOk = CAL.solved() || !!localStorage.getItem('pk_m01');
-    extra = CAL.block(calOk) + codeBox('SYNC CODE', 'numeric', '····', 'SYNC CODE с карточки компонента', calOk ? false : (PK.TX.cal || {}).locked);
-  }
+  if (k === '01') extra = codeBox('SYNC CODE', 'numeric', '····', 'SYNC CODE с карточки компонента') + '<div id="calslot"></div><div id="m01r"></div>';
   if (k === '02') extra = codeBox('ACCESS CODE', 'numeric', '······', 'Код доступа');
   if (k === '03') extra = `<div class="code" id="file"><div class="lbl" style="border:none;padding:0">FILE · PROJECT KEY</div><div class="res" id="fr">${S.solved2 ? 'DECRYPTING…' : 'LOCKED · MISSION 02 REQUIRED'}</div></div>`
     + codeBox('MESSAGE FROM LAYERS', 'text', 'СООБЩЕНИЕ ИЗ СЛОЁВ', 'Сообщение из слоёв ключа', !hasPayload('03'));
@@ -238,18 +235,45 @@ function codeBox(label, mode, ph, aria, waiting = false) {
  aria-label="${aria}" placeholder="${ph}"${waiting ? ' disabled' : ''} class="${mode === 'text' ? 'txt-in' : ''}"><button class="btn inl" type="submit"${waiting ? ' disabled' : ''}>SUBMIT</button></form>
 <div class="res${waiting ? ' wait' : ''}" id="cr" role="status">${waiting ? esc(msg) : ''}</div></div>`;
 }
-// калибровка пройдена -> поле SYNC CODE открывается
-function enableCode() {
-  const inp = document.getElementById('ci'), btn = document.querySelector('#cf button'), out = document.getElementById('cr');
-  if (!inp) return;
-  inp.disabled = false; if (btn) btn.disabled = false;
-  if (out) { out.className = 'res'; out.textContent = ''; }
+// MISSION 01: реактор → SYNC CODE → калибровка подключает найденный компонент к ядру → награда (порядок 05.12).
+// Миссия засчитана (pk_m01) только после калибровки; принятый, но не откалиброванный код - pk_m01_pending.
+function wire01(box) {
+  const C = PK.TX.cal || {}, slot = document.getElementById('calslot'), rew = document.getElementById('m01r');
+  const head = () => { box.innerHTML = `<div class="granted"><b>${esc(C.accepted)}</b>${esc(CAL.solved() ? C.accepted_done : C.accepted_sub)}</div>`; };
+  const finish = (code, p) => {
+    localStorage.setItem('pk_m01', code); localStorage.removeItem('pk_m01_pending'); head();
+    rew.className = 'code'; showGranted(rew, p);
+  };
+  const calibrate = (code, p) => {
+    head();
+    if (CAL.solved()) { slot.innerHTML = CAL.block(true); finish(code, p); return; }
+    localStorage.setItem('pk_m01_pending', code);
+    slot.innerHTML = CAL.block(false);
+    CAL.mount(() => finish(code, p));
+  };
+  const saved = localStorage.getItem('pk_m01') || localStorage.getItem('pk_m01_pending');
+  if (saved) unlock('01', saved).then(p => calibrate(saved, p)).catch(() => { localStorage.removeItem('pk_m01'); localStorage.removeItem('pk_m01_pending'); });
+  const f = document.getElementById('cf'), inp = document.getElementById('ci'), out = document.getElementById('cr');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!inp.value.trim()) return;
+    out.className = 'res'; out.textContent = 'VERIFYING…';
+    try {
+      const p = await unlock('01', inp.value);
+      calibrate(PK.norm('01', inp.value), p);
+      slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      out.className = 'res bad'; out.textContent = 'ACCESS DENIED · CODE REJECTED';
+      inp.select();
+    }
+  });
 }
 
 // поле кода миссии: верный код расшифровывает награду, код запоминается (миссия засчитана)
 function wireCode(k) {
   const box = document.getElementById('code');
   if (!box) return;
+  if (k === '01') return wire01(box);
   const saved = localStorage.getItem('pk_m' + k);
   if (saved) unlock(k, saved).then(p => showGranted(box, p)).catch(() => localStorage.removeItem('pk_m' + k));
   const f = document.getElementById('cf'), inp = document.getElementById('ci'), out = document.getElementById('cr');
@@ -288,7 +312,6 @@ function wireMission(k) {
     li.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tog(); } });
   });
   wireCode(k);
-  if (k === '01' && !localStorage.getItem('pk_m01')) CAL.mount(enableCode);
   if (k === '03') wireFile();
 }
 
